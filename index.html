@@ -56,6 +56,15 @@
   .link{background:none;border:0;color:var(--teal-d);font:500 15px 'Prompt';text-decoration:underline;width:100%;padding:10px}
   .spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
+  .modebar{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:16px;cursor:pointer;background:#e7f8fa;color:var(--teal-d);border:2px solid var(--teal)}
+  .modebar.back{background:#fff4e5;color:#b45309;border-color:#f59e0b}
+  .modebar u{font-weight:500;font-size:14px}
+  .bigbtn{flex-direction:column;gap:4px;padding:26px 16px;font-size:24px;border-radius:22px}
+  .bigbtn small{font-size:15px;font-weight:400;opacity:.9}
+  .btn.orange{background:#f59e0b;color:#fff;box-shadow:0 4px 14px rgba(245,158,11,.35)}
+  input.date{width:100%;font:600 24px 'Prompt';text-align:center;padding:12px;border:2px solid #f59e0b;border-radius:14px;margin:6px 0 12px;background:#fff;color:var(--ink)}
+  .dateline{margin-top:8px;font-weight:600;font-size:16px;color:var(--teal-d)}
+  .dateline.back{color:#b45309}
 </style>
 </head>
 <body>
@@ -71,8 +80,24 @@
   </div>
 </div>
 
+<!-- หน้าเลือก ลงวันนี้ / ลงย้อนหลัง -->
+<div class="screen wrap" id="sMode">
+  <div class="card" style="text-align:center">
+    <p class="label" style="font-size:18px">จะลงวันที่แพ็คแบบไหน?</p>
+    <button class="btn main bigbtn" onclick="setMode('today')">📅 ลงวันนี้<small id="todayLbl"></small></button>
+    <div style="height:14px"></div>
+    <button class="btn orange bigbtn" onclick="showBack()">⏪ ลงย้อนหลัง<small>เลือกวันที่ที่แพ็คเสร็จจริง</small></button>
+    <div id="backBox" style="display:none;margin-top:14px">
+      <p class="label">เลือกวันที่แพ็คเสร็จ</p>
+      <input type="date" id="backDate" class="date">
+      <button class="btn orange" onclick="setMode('back')">เริ่มสแกน (ลงย้อนหลัง)</button>
+    </div>
+  </div>
+</div>
+
 <!-- หน้าสแกน -->
 <div class="screen wrap" id="sScan">
+  <div class="modebar" id="modeBar" onclick="toMode()"><span id="modeTxt"></span><u>เปลี่ยน</u></div>
   <button class="btn main bigcap" id="bigCap" onclick="document.getElementById('file').click()"><span style="font-size:46px">📷</span>สแกนบัตร JOB<small>กดแล้วถ่ายรูปให้เห็น QR ชัดๆ</small></button>
   <div class="scanbox" id="scanBox">
     <div id="reader"></div>
@@ -99,6 +124,7 @@
       <div class="sub">Body No.</div>
       <div class="jobno" id="jobNo">–</div>
       <div class="sub" id="jobPart"></div>
+      <div class="dateline" id="dateLine"></div>
       <div class="warn" id="dupWarn"></div>
     </div>
     <button class="link" onclick="toScan()">↩ ยกเลิก / สแกนใหม่</button>
@@ -118,6 +144,36 @@ const SEATS = ['ดำ','ตาล'];
 const LAYERS = ['บน','กลาง','ล่าง','ล่าง+ล้อ'];
 const NOTES = ['แพ็คล้อ','ใส่น็อต 1 ใบ','ใส่น็อต 2 ใบ','ยังไม่ใส่ไฟ','รอแก๊ส'];
 let pin = '', cur = {}, qr = null, busy = false;
+/* โหมดวันที่: 'today' = ลงวันนี้, 'back' = ลงย้อนหลัง (backDay = yyyy-mm-dd) */
+let MODE = 'today', backDay = '';
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dmy(s){const [y,m,d]=s.split('-');return d+'/'+m+'/'+y}
+function todayYmd(){return ymd(new Date())}
+function modeDay(){return MODE==='back'?backDay:todayYmd()}
+function showBack(){
+  const t=new Date(), y=new Date(t.getFullYear(),t.getMonth(),t.getDate()-1), el=document.getElementById('backDate');
+  el.max=todayYmd(); if(!el.value) el.value=ymd(y);
+  document.getElementById('backBox').style.display='block'; el.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function setMode(m){
+  if(m==='back'){
+    const v=document.getElementById('backDate').value;
+    if(!v){toast('❌ เลือกวันที่ก่อน',true);return}
+    if(v>todayYmd()){toast('❌ เลือกวันในอนาคตไม่ได้',true);return}
+    if(v===todayYmd()) m='today'; else backDay=v;
+  }
+  MODE=m; renderMode();
+  if(location.hash!=='#scan') history.pushState({scan:1},'','#scan');
+  busy=false; show('sScan'); startCam();
+}
+function renderMode(){
+  const bar=document.getElementById('modeBar');
+  bar.className='modebar'+(MODE==='back'?' back':'');
+  document.getElementById('modeTxt').textContent=MODE==='back'?'⏪ ลงย้อนหลัง วันที่ '+dmy(backDay):'📅 ลงวันนี้ '+dmy(todayYmd());
+  document.getElementById('saveBtn').textContent=MODE==='back'?'✅ บันทึก แพ็คเสร็จ '+dmy(backDay):'✅ บันทึก แพ็คเสร็จวันนี้';
+  document.getElementById('saveBtn').className='btn '+(MODE==='back'?'orange':'main');
+}
+function toMode(){ stopCam(); busy=false; document.getElementById('todayLbl').textContent=dmy(todayYmd()); if(location.hash==='#scan'){history.back();return} show('sMode') }
 
 function $(id){return document.getElementById(id)}
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');window.scrollTo(0,0)}
@@ -246,17 +302,21 @@ function openForm(job,part,raw){
   cur={job,qr:raw,notes:[]};
   $('jobNo').textContent=job; $('jobPart').textContent=part||'';
   $('dupWarn').style.display='none'; validate(); show('sForm');
+  $('dateLine').textContent=(MODE==='back'?'⏪ ลงย้อนหลัง ':'📅 ')+'วันที่ '+dmy(modeDay()); $('dateLine').className='dateline'+(MODE==='back'?' back':'');
   if(location.hash!=='#form') history.pushState({form:1},'','#form');
   run('checkJob',job,pin).then(r=>{if(r.notFound){$('dupWarn').innerHTML='❌ ไม่พบ Body No. '+job+' ในตาราง Engineering Change Record';$('dupWarn').style.display='block';buzz([200,100,200])}else if(r.exists){$('dupWarn').innerHTML='⚠️ Body No. นี้มีวันที่แพ็คแล้ว '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
 }
 function toScan(){ if(location.hash==='#form'){ history.back(); return; } busy=false;show('sScan');startCam() }
-window.addEventListener('popstate',()=>{ if($('sForm').classList.contains('on')){ busy=false; show('sScan'); startCam(); } });
+window.addEventListener('popstate',()=>{
+  if($('sForm').classList.contains('on')){ busy=false; show('sScan'); startCam(); }
+  else if($('sScan').classList.contains('on') && location.hash!=='#scan'){ stopCam(); $('todayLbl').textContent=dmy(todayYmd()); show('sMode'); }
+});
 /* บันทึกแบบไม่ต้องรอ: เข้าคิวแล้วกลับไปสแกนทันที ส่งเบื้องหลัง (เน็ตหลุดจะส่งใหม่เอง) */
 let Q=[], flushing=false, lastToday={count:0,recent:[]};
 try{Q=JSON.parse(localStorage.getItem('tru_q')||'[]')}catch(e){Q=[]}
 function persist(){try{localStorage.setItem('tru_q',JSON.stringify(Q))}catch(e){} renderToday(lastToday)}
 function save(){
-  const rec=Object.assign({},cur,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)});
+  const rec=Object.assign({},cur,{date:modeDay(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)});
   Q.push(rec); persist(); buzz([40,40,40]);
   toast('⏳ กำลังบันทึก '+rec.job+'...'); toScan(); flush();
 }
@@ -268,6 +328,7 @@ async function flush(){
       const r=await run('saveRecord',rec,pin); Q.shift(); lastToday=r.today; persist();
       if(r.notFound){ toast('❌ ไม่พบ Body No. '+rec.job+'<br><small>ไม่มีในตาราง Engineering Change Record — ไม่ได้บันทึก</small>',true); buzz([200,100,200]); }
       else if(r.dup){ toast('⚠️ Body No. '+rec.job+'<br><small>มีวันที่แพ็คแล้ว '+r.when+' (ไม่บันทึกทับ)</small>',true); buzz([100,80,100]); }
+      else if(r.back) toast('✅ บันทึกย้อนหลังแล้ว<br>Body No. '+rec.job+' · วันที่ '+r.date);
       else toast('✅ บันทึกแล้ว<br>Body No. '+rec.job+' · คันที่ '+r.seq+' ของวันนี้');
     }catch(e){
       const m=String(e.message||e);
@@ -288,7 +349,7 @@ function loadToday(){run('getToday',pin).then(renderToday).catch(e=>{if(NEED_PIN
 
 /* ---------- เริ่มต้น ---------- */
 function enterPin(){pin=$('pin').value;try{localStorage.setItem('tru_pin',pin)}catch(e){}start()}
-function start(){ if(location.hash) history.replaceState(null,'',location.pathname+location.search); show('sScan');loadToday();startCam();flush()}
+function start(){ if(location.hash) history.replaceState(null,'',location.pathname+location.search); $('todayLbl').textContent=dmy(todayYmd()); renderMode(); show('sMode');loadToday();flush()}
 buildOpts();
 if(NEED_PIN){try{pin=localStorage.getItem('tru_pin')||''}catch(e){} pin?start():show('sPin')} else start();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if($('sScan').classList.contains('on'))startCam()});
