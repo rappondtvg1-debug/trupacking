@@ -65,6 +65,11 @@
   input.date{width:100%;font:600 24px 'Prompt';text-align:center;padding:12px;border:2px solid #f59e0b;border-radius:14px;margin:6px 0 12px;background:#fff;color:var(--ink)}
   .dateline{margin-top:8px;font-weight:600;font-size:16px;color:var(--teal-d)}
   .dateline.back{color:#b45309}
+  .jobcard.dup{border-color:var(--red);background:linear-gradient(135deg,#fff1f1,#fff)}
+  .jobcard.dup .jobno{color:var(--red)}
+  .warn.big{font-size:20px;font-weight:700;padding:14px;line-height:1.5}
+  .warn.wait{background:#eef3f4;color:var(--mute)}
+  .warn.ok{background:#e8f7ee;color:var(--ok)}
 </style>
 </head>
 <body>
@@ -120,7 +125,7 @@
 <!-- หน้ากรอกข้อมูล -->
 <div class="screen" id="sForm">
   <div class="wrap">
-    <div class="card jobcard">
+    <div class="card jobcard" id="jobCard">
       <div class="sub">Body No.</div>
       <div class="jobno" id="jobNo">–</div>
       <div class="sub" id="jobPart"></div>
@@ -301,11 +306,20 @@ function manualJob(){
 function openForm(job,part,raw){
   cur={job,qr:raw,notes:[]};
   $('jobNo').textContent=job; $('jobPart').textContent=part||'';
-  $('dupWarn').style.display='none'; validate(); show('sForm');
+  const W=$('dupWarn'), B=$('saveBtn'); $('jobCard').className='card jobcard';
+  W.className='warn wait'; W.innerHTML='⏳ กำลังตรวจว่าเคยลงหรือยัง...'; W.style.display='block';
+  renderMode(); B.onclick=save; B.disabled=true; show('sForm');
   $('dateLine').textContent=(MODE==='back'?'⏪ ลงย้อนหลัง ':'📅 ')+'วันที่ '+dmy(modeDay()); $('dateLine').className='dateline'+(MODE==='back'?' back':'');
   if(location.hash!=='#form') history.pushState({form:1},'','#form');
-  run('checkJob',job,pin).then(r=>{if(r.notFound){$('dupWarn').innerHTML='❌ ไม่พบ Body No. '+job+' ในตาราง Engineering Change Record';$('dupWarn').style.display='block';buzz([200,100,200])}else if(r.exists){$('dupWarn').innerHTML='⚠️ Body No. นี้มีวันที่แพ็คแล้ว '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
+  const tok=cur; const fallback=setTimeout(()=>{ if(cur===tok){ W.style.display='none'; B.disabled=false; } },5000);   // เน็ตช้า: ให้กดบันทึกได้ (เซิร์ฟเวอร์กันซ้ำให้อยู่แล้ว)
+  const block=(html)=>{ $('dateLine').textContent=''; $('jobCard').className='card jobcard dup'; W.className='warn big'; W.innerHTML=html; B.disabled=false; B.className='btn ghost'; B.textContent='↩ สแกนคันถัดไป'; B.onclick=toScan; buzz([200,100,200,100,200]); errBeep(); };
+  run('checkJob',job,pin).then(r=>{ if(cur!==tok) return; clearTimeout(fallback);
+    if(r.notFound) block('❌ ไม่พบ Body No. '+job+'<br><small>ไม่มีในตาราง Engineering Change Record</small>');
+    else if(r.exists) block('⚠️ คันนี้เคยลงแล้ว<br>วันที่ '+r.when);
+    else { W.className='warn ok'; W.innerHTML='✅ ยังไม่เคยลง — กดบันทึกได้'; B.disabled=false; }
+  }).catch(()=>{ if(cur!==tok) return; clearTimeout(fallback); W.style.display='none'; B.disabled=false; });
 }
+function errBeep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.25].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=380;o.type='square';o.connect(g);g.connect(a.destination);g.gain.value=.12;o.start(a.currentTime+t);o.stop(a.currentTime+t+.18)})}catch(e){}}
 function toScan(){ if(location.hash==='#form'){ history.back(); return; } busy=false;show('sScan');startCam() }
 window.addEventListener('popstate',()=>{
   if($('sForm').classList.contains('on')){ busy=false; show('sScan'); startCam(); }
