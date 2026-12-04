@@ -247,7 +247,7 @@ function openForm(job,part,raw){
   $('jobNo').textContent=job; $('jobPart').textContent=part||'';
   $('dupWarn').style.display='none'; validate(); show('sForm');
   if(location.hash!=='#form') history.pushState({form:1},'','#form');
-  run('checkJob',job,pin).then(r=>{if(r.exists){$('dupWarn').innerHTML='⚠️ Body No. นี้บันทึกไปแล้วเมื่อ '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
+  run('checkJob',job,pin).then(r=>{if(r.notFound){$('dupWarn').innerHTML='❌ ไม่พบ Body No. '+job+' ในตาราง Engineering Change Record';$('dupWarn').style.display='block';buzz([200,100,200])}else if(r.exists){$('dupWarn').innerHTML='⚠️ Body No. นี้มีวันที่แพ็คแล้ว '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
 }
 function toScan(){ if(location.hash==='#form'){ history.back(); return; } busy=false;show('sScan');startCam() }
 window.addEventListener('popstate',()=>{ if($('sForm').classList.contains('on')){ busy=false; show('sScan'); startCam(); } });
@@ -266,7 +266,8 @@ async function flush(){
     const rec=Q[0];
     try{
       const r=await run('saveRecord',rec,pin); Q.shift(); lastToday=r.today; persist();
-      if(r.dup){ toast('⚠️ Body No. '+rec.job+'<br><small>บันทึกไปแล้วเมื่อ '+r.when+' (ไม่บันทึกซ้ำ)</small>',true); buzz([100,80,100]); }
+      if(r.notFound){ toast('❌ ไม่พบ Body No. '+rec.job+'<br><small>ไม่มีในตาราง Engineering Change Record — ไม่ได้บันทึก</small>',true); buzz([200,100,200]); }
+      else if(r.dup){ toast('⚠️ Body No. '+rec.job+'<br><small>มีวันที่แพ็คแล้ว '+r.when+' (ไม่บันทึกทับ)</small>',true); buzz([100,80,100]); }
       else toast('✅ บันทึกแล้ว<br>Body No. '+rec.job+' · คันที่ '+r.seq+' ของวันนี้');
     }catch(e){
       const m=String(e.message||e);
