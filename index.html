@@ -83,7 +83,7 @@
   </div>
   <div class="row2">
     <button class="btn ghost" onclick="document.getElementById('file').click()">📸 ถ่ายรูปบัตร</button>
-    <button class="btn ghost" onclick="manualJob()">⌨️ พิมพ์ JOB</button>
+    <button class="btn ghost" onclick="manualJob()">⌨️ พิมพ์ Body No.</button>
   </div>
   <input type="file" id="file" accept="image/*" capture="environment" style="display:none" onchange="scanFile(this)">
   <div class="card recent">
@@ -96,34 +96,14 @@
 <div class="screen" id="sForm">
   <div class="wrap">
     <div class="card jobcard">
-      <div class="sub">JOB (Body No.)</div>
+      <div class="sub">Body No.</div>
       <div class="jobno" id="jobNo">–</div>
       <div class="sub" id="jobPart"></div>
       <div class="warn" id="dupWarn"></div>
     </div>
-    <div class="card">
-      <p class="label">🔢 Chassis No. (3 หลัก)</p>
-      <input class="big" id="ch" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="000" oninput="this.value=this.value.replace(/\D/g,'');validate()">
-    </div>
-    <div class="card">
-      <p class="label">🚗 สีรถ</p>
-      <div class="grid g3" id="bodies"></div>
-    </div>
-    <div class="card">
-      <p class="label">💺 สีเบาะ</p>
-      <div class="grid g2" id="seats"></div>
-    </div>
-    <div class="card">
-      <p class="label">📦 ชั้นที่วาง</p>
-      <div class="grid g4" id="layers"></div>
-    </div>
-    <div class="card">
-      <p class="label">📝 หมายเหตุ <span class="sub">(เลือกได้หลายข้อ)</span></p>
-      <div class="grid g2" id="notes"></div>
-    </div>
     <button class="link" onclick="toScan()">↩ ยกเลิก / สแกนใหม่</button>
   </div>
-  <div class="bar"><button class="btn main" id="saveBtn" disabled onclick="save()">✅ บันทึก</button></div>
+  <div class="bar"><button class="btn main" id="saveBtn" onclick="save()" style="padding:22px;font-size:22px">✅ บันทึก แพ็คเสร็จวันนี้</button></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -153,7 +133,7 @@ async function run(fn,...args){
 }
 
 /* ---------- ปุ่มตัวเลือก ---------- */
-function buildOpts(){
+function buildOpts(){return;
   $('bodies').innerHTML = BODIES.map(c=>`<button class="opt" data-v="${c}" onclick="pick('body',this)"><span class="dot" style="background:${BODY[c]}"></span>${c}</button>`).join('');
   $('seats').innerHTML = SEATS.map(c=>`<button class="opt" data-v="${c}" onclick="pick('seat',this)"><span class="dot" style="background:${SEAT[c]}"></span>${c}</button>`).join('');
   $('layers').innerHTML = LAYERS.map(l=>`<button class="opt" data-v="${l}" onclick="pick('layer',this)">${l}</button>`).join('');
@@ -161,7 +141,7 @@ function buildOpts(){
 }
 function pick(k,el){el.parentNode.querySelectorAll('.opt').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');cur[k]=el.dataset.v;validate()}
 function toggleNote(el){el.classList.toggle('sel');cur.notes=[...$('notes').querySelectorAll('.sel')].map(b=>b.dataset.v)}
-function validate(){$('saveBtn').disabled=!($('ch').value.length===3&&cur.body&&cur.seat&&cur.layer)}
+function validate(){$('saveBtn').disabled=false}
 
 /* ---------- กล้อง ---------- */
 let LIVE_OK=true, lastHit=0, hintTimer=null, torchOn=false;
@@ -256,7 +236,7 @@ async function scanFile(inp){
   else { toast('❌ อ่าน QR ไม่ได้<br><small>ถ่ายให้ใกล้ขึ้น ให้ QR เต็มกรอบและไม่เบลอ</small>',true); buzz([80,60,80]); startCam(); }
 }
 function manualJob(){
-  const v=prompt('พิมพ์เลข JOB (Body No.)'); if(!v) return;
+  const v=prompt('พิมพ์เลข Body No.'); if(!v) return;
   const n=Number(String(v).replace(/\D/g,'')); if(!n){toast('❌ เลข JOB ไม่ถูกต้อง',true);return}
   stopCam(); openForm(n,'พิมพ์เอง',`MANUAL ${n}-${n}#`);
 }
@@ -265,11 +245,9 @@ function manualJob(){
 function openForm(job,part,raw){
   cur={job,qr:raw,notes:[]};
   $('jobNo').textContent=job; $('jobPart').textContent=part||'';
-  $('ch').value=''; document.querySelectorAll('#sForm .opt').forEach(b=>b.classList.remove('sel'));
   $('dupWarn').style.display='none'; validate(); show('sForm');
   if(location.hash!=='#form') history.pushState({form:1},'','#form');
-  setTimeout(()=>$('ch').focus(),250);
-  run('checkJob',job,pin).then(r=>{if(r.exists){$('dupWarn').innerHTML='⚠️ JOB นี้บันทึกไปแล้วเมื่อ '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
+  run('checkJob',job,pin).then(r=>{if(r.exists){$('dupWarn').innerHTML='⚠️ Body No. นี้บันทึกไปแล้วเมื่อ '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
 }
 function toScan(){ if(location.hash==='#form'){ history.back(); return; } busy=false;show('sScan');startCam() }
 window.addEventListener('popstate',()=>{ if($('sForm').classList.contains('on')){ busy=false; show('sScan'); startCam(); } });
@@ -278,10 +256,9 @@ let Q=[], flushing=false, lastToday={count:0,recent:[]};
 try{Q=JSON.parse(localStorage.getItem('tru_q')||'[]')}catch(e){Q=[]}
 function persist(){try{localStorage.setItem('tru_q',JSON.stringify(Q))}catch(e){} renderToday(lastToday)}
 function save(){
-  cur.ch=$('ch').value;
   const rec=Object.assign({},cur,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)});
   Q.push(rec); persist(); buzz([40,40,40]);
-  toast('⏳ กำลังบันทึก JOB '+rec.job+'...'); toScan(); flush();
+  toast('⏳ กำลังบันทึก '+rec.job+'...'); toScan(); flush();
 }
 async function flush(){
   if(flushing||!Q.length) return; flushing=true;
@@ -289,11 +266,12 @@ async function flush(){
     const rec=Q[0];
     try{
       const r=await run('saveRecord',rec,pin); Q.shift(); lastToday=r.today; persist();
-      toast('✅ บันทึกแล้ว<br>JOB '+rec.job+' · ลำดับที่ '+r.seq+' ของวันนี้');
+      if(r.dup){ toast('⚠️ Body No. '+rec.job+'<br><small>บันทึกไปแล้วเมื่อ '+r.when+' (ไม่บันทึกซ้ำ)</small>',true); buzz([100,80,100]); }
+      else toast('✅ บันทึกแล้ว<br>Body No. '+rec.job+' · คันที่ '+r.seq+' ของวันนี้');
     }catch(e){
       const m=String(e.message||e);
       if(/อินเทอร์เน็ต|เชื่อมต่อ|ตอบกลับ/.test(m)){ toast('⚠️ เน็ตหลุด — รอส่งอีก '+Q.length+' คัน<br><small>จะส่งให้อัตโนมัติ</small>',true); break; }
-      Q.shift(); persist(); toast('❌ บันทึก JOB '+rec.job+' ไม่สำเร็จ<br><small>'+m+'</small>',true); buzz([200,100,200]);
+      Q.shift(); persist(); toast('❌ บันทึก '+rec.job+' ไม่สำเร็จ<br><small>'+m+'</small>',true); buzz([200,100,200]);
     }
   }
   flushing=false; if(Q.length) setTimeout(flush,5000);
@@ -303,7 +281,7 @@ window.addEventListener('online',flush);
 /* ---------- วันนี้ ---------- */
 function renderToday(t){
   lastToday=t; $('countPill').textContent='วันนี้ '+t.count+' คัน'+(Q.length?' · ⏳'+Q.length:'');
-  $('recent').innerHTML=t.recent.length?t.recent.map(r=>`<div class="it"><div><span class="seq">#${r.seq}</span><b>JOB ${r.job}</b> <span class="sub">· ${r.ch}</span></div><div class="sub">${r.color} · ${r.layer} · ${r.time}</div></div>`).join(''):'<div class="muted">ยังไม่มีรายการ</div>';
+  $('recent').innerHTML=t.recent.length?t.recent.map(r=>`<div class="it"><div><span class="seq">#${r.seq}</span><b>Body No. ${r.job}</b></div><div class="sub">แพ็คเสร็จ</div></div>`).join(''):'<div class="muted">ยังไม่มีรายการ</div>';
 }
 function loadToday(){run('getToday',pin).then(renderToday).catch(e=>{if(NEED_PIN){toast('❌ '+(e.message||e),true);show('sPin')}})}
 
