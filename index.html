@@ -40,6 +40,322 @@
   .warn{background:#fff1f1;color:var(--red);border-radius:12px;padding:10px 12px;margin-top:10px;font-weight:500;display:none}
   input.big{width:100%;font:600 34px 'Prompt';text-align:center;letter-spacing:10px;padding:12px;border:2px solid #d5e6e8;border-radius:14px;outline:none}
   input.big:focus{border-color:var(--teal)}
+  .grid{display:grid;gap:8px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+  .opt{border:2px solid #e2ecee;background:#fff;border-radius:14px;padding:12px 6px;font:500 16px 'Prompt';color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+  .opt.sel{border-color:var(--teal);background:#e7f8fa;color:var(--teal-d);font-weight:600}
+  .dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.2);display:inline-block}
+  .dots{display:inline-flex;gap:3px}
+  .bar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 14px 16px;max-width:520px;margin:0 auto}
+  .recent .it{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eef3f4;font-size:15px}
+  .recent .it:last-child{border:0}
+  .seq{background:var(--teal);color:#fff;border-radius:8px;padding:2px 8px;font-size:13px;margin-right:8px}
+  .toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-10px) scale(.95);background:var(--ok);color:#fff;padding:22px 28px;border-radius:22px;font-size:20px;font-weight:600;text-align:center;opacity:0;transition:.25s;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none}
+  .toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+  .toast.err{background:var(--red)}
+  .muted{color:var(--mute);font-size:14px;text-align:center;padding:8px}
+  .link{background:none;border:0;color:var(--teal-d);font:500 15px 'Prompt';text-decoration:underline;width:100%;padding:10px}
+  .spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="top"><h1>📦 TRU Packing</h1><div class="pill" id="countPill">วันนี้ – คัน</div></div>
+
+<!-- หน้าใส่รหัส -->
+<div class="screen wrap" id="sPin">
+  <div class="card" style="text-align:center">
+    <p class="label">ใส่รหัสเข้าใช้งาน</p>
+    <input class="big" id="pin" type="password" inputmode="numeric" maxlength="8">
+    <div style="height:12px"></div>
+    <button class="btn main" onclick="enterPin()">เข้าใช้งาน</button>
+  </div>
+</div>
+
+<!-- หน้าสแกน -->
+<div class="screen wrap" id="sScan">
+  <button class="btn main bigcap" id="bigCap" onclick="document.getElementById('file').click()"><span style="font-size:46px">📷</span>สแกนบัตร JOB<small>กดแล้วถ่ายรูปให้เห็น QR ชัดๆ</small></button>
+  <div class="scanbox" id="scanBox">
+    <div id="reader"></div>
+    <div class="frame"></div>
+    <div class="hint" id="hint">ส่องกล้องไปที่ QR บนบัตร JOB</div>
+    <button id="torch" onclick="toggleTorch()" style="display:none;position:absolute;top:12px;right:12px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px">🔦</button>
+    <div class="camerr" id="camErr"><div style="font-size:40px">📷</div><div id="camErrMsg">เปิดกล้องไม่ได้</div><div style="font-size:13px;opacity:.8">ใช้ปุ่ม "ถ่ายรูปบัตร" ด้านล่างแทนได้</div></div>
+  </div>
+  <div class="row2">
+    <button class="btn ghost" onclick="document.getElementById('file').click()">📸 ถ่ายรูปบัตร</button>
+    <button class="btn ghost" onclick="manualJob()">⌨️ พิมพ์ JOB</button>
+  </div>
+  <input type="file" id="file" accept="image/*" capture="environment" style="display:none" onchange="scanFile(this)">
+  <div class="card recent">
+    <p class="label">🕒 ล่าสุดวันนี้</p>
+    <div id="recent"><div class="muted">ยังไม่มีรายการ</div></div>
+  </div>
+</div>
+
+<!-- หน้ากรอกข้อมูล -->
+<div class="screen" id="sForm">
+  <div class="wrap">
+    <div class="card jobcard">
+      <div class="sub">JOB (Body No.)</div>
+      <div class="jobno" id="jobNo">–</div>
+      <div class="sub" id="jobPart"></div>
+      <div class="warn" id="dupWarn"></div>
+    </div>
+    <div class="card">
+      <p class="label">🔢 Chassis No. (3 หลัก)</p>
+      <input class="big" id="ch" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="000" oninput="this.value=this.value.replace(/\D/g,'');validate()">
+    </div>
+    <div class="card">
+      <p class="label">🚗 สีรถ</p>
+      <div class="grid g3" id="bodies"></div>
+    </div>
+    <div class="card">
+      <p class="label">💺 สีเบาะ</p>
+      <div class="grid g2" id="seats"></div>
+    </div>
+    <div class="card">
+      <p class="label">📦 ชั้นที่วาง</p>
+      <div class="grid g4" id="layers"></div>
+    </div>
+    <div class="card">
+      <p class="label">📝 หมายเหตุ <span class="sub">(เลือกได้หลายข้อ)</span></p>
+      <div class="grid g2" id="notes"></div>
+    </div>
+    <button class="link" onclick="toScan()">↩ ยกเลิก / สแกนใหม่</button>
+  </div>
+  <div class="bar"><button class="btn main" id="saveBtn" disabled onclick="save()">✅ บันทึก</button></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbx8LO326Xgu4uH0ck3IWVSeCP2hASmV4Ftj4PZGzs8r7yz3jPjlQ69M9EOlOxl9tYca/exec';
+const NEED_PIN = false;
+const BODY = {'ขาว':'#ffffff','เทา':'#8f9aa3','แดง':'#c62828','เงิน':'#2f5fa8','ดำ':'#1b1b1b'};
+const SEAT = {'ดำ':'#1b1b1b','ตาล':'#8b5a2b'};
+const BODIES = ['ขาว','เทา','แดง','เงิน','ดำ'];
+const SEATS = ['ดำ','ตาล'];
+const LAYERS = ['บน','กลาง','ล่าง','ล่าง+ล้อ'];
+const NOTES = ['แพ็คล้อ','ใส่น็อต 1 ใบ','ใส่น็อต 2 ใบ','ยังไม่ใส่ไฟ','รอแก๊ส'];
+let pin = '', cur = {}, qr = null, busy = false;
+
+function $(id){return document.getElementById(id)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');window.scrollTo(0,0)}
+function toast(msg, err){const t=$('toast');t.innerHTML=msg;t.className='toast on'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',err?2600:1600)}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=1200;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.12)}catch(e){}}
+async function run(fn,...args){
+  let r;
+  try{ r=await fetch(API,{method:'POST',body:JSON.stringify({fn,args}),credentials:'omit'}); }
+  catch(e){ throw new Error('ไม่มีอินเทอร์เน็ต / เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }
+  const j=await r.json().catch(()=>{throw new Error('เซิร์ฟเวอร์ตอบกลับผิดพลาด')});
+  if(!j.ok) throw new Error(j.error||'ผิดพลาด'); return j.data;
+}
+
+/* ---------- ปุ่มตัวเลือก ---------- */
+function buildOpts(){
+  $('bodies').innerHTML = BODIES.map(c=>`<button class="opt" data-v="${c}" onclick="pick('body',this)"><span class="dot" style="background:${BODY[c]}"></span>${c}</button>`).join('');
+  $('seats').innerHTML = SEATS.map(c=>`<button class="opt" data-v="${c}" onclick="pick('seat',this)"><span class="dot" style="background:${SEAT[c]}"></span>${c}</button>`).join('');
+  $('layers').innerHTML = LAYERS.map(l=>`<button class="opt" data-v="${l}" onclick="pick('layer',this)">${l}</button>`).join('');
+  $('notes').innerHTML = NOTES.map(n=>`<button class="opt" data-v="${n}" onclick="toggleNote(this)">${n}</button>`).join('');
+}
+function pick(k,el){el.parentNode.querySelectorAll('.opt').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');cur[k]=el.dataset.v;validate()}
+function toggleNote(el){el.classList.toggle('sel');cur.notes=[...$('notes').querySelectorAll('.sel')].map(b=>b.dataset.v)}
+function validate(){$('saveBtn').disabled=!($('ch').value.length===3&&cur.body&&cur.seat&&cur.layer)}
+
+/* ---------- กล้อง ---------- */
+let LIVE_OK=true, lastHit=0, hintTimer=null, torchOn=false;
+async function startCam(){
+  if(!LIVE_OK) return;
+  try{
+    if(!qr) qr = new Html5Qrcode('reader',{verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true},formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
+    if(qr.isScanning) return;
+    await qr.start({facingMode:'environment'},
+      {fps:20, disableFlip:true,
+       videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},
+      onCode,()=>{});
+    setHint('ส่องกล้องไปที่ QR บนบัตร JOB'); startFrameLoop();
+    try{const c=qr.getRunningTrackCapabilities(); if(c&&c.torch) $('torch').style.display='block';}catch(e){}
+    clearInterval(hintTimer); lastHit=Date.now();
+    hintTimer=setInterval(()=>{ if($('sScan').classList.contains('on') && Date.now()-lastHit>7000) setHint('ยังจับ QR ไม่ได้ — ขยับเข้าใกล้ให้ QR เต็มกรอบ ถือนิ่งๆ'+($('torch').style.display==='block'?' หรือเปิดไฟ 🔦':'')); },1000);
+  }catch(e){
+    const m=String(e&&e.name||e)+' '+String(e&&e.message||'');
+    let msg='เปิดกล้องไม่ได้';
+    if(/NotAllowed|Permission|denied/i.test(m)) msg='ไม่ได้อนุญาตให้ใช้กล้อง<br><small>กดรูปกุญแจ/ตั้งค่าเว็บไซต์ที่แถบที่อยู่ → อนุญาตกล้อง แล้วรีเฟรช</small>';
+    else if(/NotFound|Overconstrained/i.test(m)) msg='ไม่พบกล้องหลังของเครื่องนี้';
+    else if(/NotReadable|in use/i.test(m)) msg='กล้องถูกใช้งานโดยแอปอื่นอยู่<br><small>ปิดแอปกล้อง/แอปอื่นแล้วรีเฟรช</small>';
+    $('camErrMsg').innerHTML=msg; $('camErr').style.display='flex';
+  }
+}
+
+/* ตัวอ่านที่ 2: jsQR บนเฟรมวิดีโอ (ช่วยตอน QR เล็ก/อยู่ขอบภาพ) */
+let frameTimer=null, frameBusy=false; const fc=document.createElement('canvas'); const fx=fc.getContext('2d',{willReadFrequently:true});
+function jsqrScan(w,h){
+  const r=jsQR(fx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'}); if(r&&r.data) return r.data;
+  const cw=Math.round(w*.55), ch=Math.round(h*.55);
+  for(const [a,b] of [[0,0],[.45,0],[0,.45],[.45,.45],[.22,.22]]){
+    const rr=jsQR(fx.getImageData(Math.round(w*a),Math.round(h*b),cw,ch).data,cw,ch,{inversionAttempts:'dontInvert'}); if(rr&&rr.data) return rr.data;
+  }
+  return null;
+}
+function startFrameLoop(){
+  clearInterval(frameTimer);
+  frameTimer=setInterval(()=>{
+    if(frameBusy||busy||!$('sScan').classList.contains('on')) return;
+    const v=document.querySelector('#reader video'); if(!v||v.readyState<2||!v.videoWidth) return;
+    frameBusy=true;
+    try{
+      const k=Math.min(1,1100/Math.max(v.videoWidth,v.videoHeight)), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
+      fc.width=w; fc.height=h; fx.drawImage(v,0,0,w,h);
+      const t=jsqrScan(w,h); if(t) onCode(t);
+    }catch(e){} finally{ frameBusy=false; }
+  },180);
+}
+function setHint(t){$('hint').textContent=t}
+async function toggleTorch(){ try{ torchOn=!torchOn; await qr.applyVideoConstraints({advanced:[{torch:torchOn}]}); $('torch').style.background=torchOn?'#f5c518':'rgba(0,0,0,.45)'; }catch(e){toast('❌ เปิดไฟไม่ได้',true)} }
+async function stopCam(){try{if(qr&&qr.isScanning)await qr.stop()}catch(e){}}
+function parseJob(text){
+  let s=text; try{const o=JSON.parse(text);if(o&&o.job_number)s=o.job_number;}catch(e){}
+  const m=String(s).match(/(\d+)-\d+#/); return m?{job:Number(m[1]),part:String(s).split(' ')[0]}:null;
+}
+let lastBad=0;
+async function onCode(text){
+  if(busy) return; lastHit=Date.now(); const p=parseJob(text);
+  if(!p){ if(Date.now()-lastBad>2500){lastBad=Date.now();toast('❌ QR นี้ไม่ใช่บัตร JOB<br><small>ให้สแกน QR บนบัตร JOB CONTROL</small>',true);buzz([80,60,80]);} return;}
+  busy=true; beep(); buzz(60); await stopCam(); openForm(p.job,p.part,text);
+}
+async function decodeFile(f){
+  const url=URL.createObjectURL(f);
+  try{
+    const img=new Image(); img.src=url; await img.decode();
+    if('BarcodeDetector' in window){
+      try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(img); const hit=r.find(x=>parseJob(x.rawValue)); if(hit) return hit.rawValue;}catch(e){}
+    }
+    const W=img.naturalWidth,H=img.naturalHeight;
+    for(const sz of [1000,1400,700,1800,500]){
+      const k=Math.min(1,sz/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k);
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+      const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});
+      if(r&&r.data&&parseJob(r.data)) return r.data;
+      for(const [fx,fy] of [[0,0],[.5,0],[0,.5],[.5,.5],[.25,.25],[.25,0],[.25,.5],[0,.25],[.5,.25]]){
+        const cw=Math.round(w*.5),ch=Math.round(h*.5);
+        const rr=jsQR(x.getImageData(Math.round(w*fx),Math.round(h*fy),cw,ch).data,cw,ch,{inversionAttempts:'attemptBoth'});
+        if(rr&&rr.data&&parseJob(rr.data)) return rr.data;
+      }
+    }
+    try{ if(!qr) qr=new Html5Qrcode('reader'); return await qr.scanFile(f,false);}catch(e){}
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function scanFile(inp){
+  const f=inp.files[0]; inp.value=''; if(!f) return;
+  await stopCam(); toast('<span class="spin"></span> กำลังอ่าน QR...');
+  const text=await decodeFile(f);
+  if(text){ busy=false; onCode(text); }
+  else { toast('❌ อ่าน QR ไม่ได้<br><small>ถ่ายให้ใกล้ขึ้น ให้ QR เต็มกรอบและไม่เบลอ</small>',true); buzz([80,60,80]); startCam(); }
+}
+function manualJob(){
+  const v=prompt('พิมพ์เลข JOB (Body No.)'); if(!v) return;
+  const n=Number(String(v).replace(/\D/g,'')); if(!n){toast('❌ เลข JOB ไม่ถูกต้อง',true);return}
+  stopCam(); openForm(n,'พิมพ์เอง',`MANUAL ${n}-${n}#`);
+}
+
+/* ---------- ฟอร์ม ---------- */
+function openForm(job,part,raw){
+  cur={job,qr:raw,notes:[]};
+  $('jobNo').textContent=job; $('jobPart').textContent=part||'';
+  $('ch').value=''; document.querySelectorAll('#sForm .opt').forEach(b=>b.classList.remove('sel'));
+  $('dupWarn').style.display='none'; validate(); show('sForm');
+  setTimeout(()=>$('ch').focus(),250);
+  run('checkJob',job,pin).then(r=>{if(r.exists){$('dupWarn').innerHTML='⚠️ JOB นี้บันทึกไปแล้วเมื่อ '+r.when;$('dupWarn').style.display='block';buzz([100,80,100])}}).catch(()=>{});
+}
+function toScan(){busy=false;show('sScan');startCam()}
+/* บันทึกแบบไม่ต้องรอ: เข้าคิวแล้วกลับไปสแกนทันที ส่งเบื้องหลัง (เน็ตหลุดจะส่งใหม่เอง) */
+let Q=[], flushing=false, lastToday={count:0,recent:[]};
+try{Q=JSON.parse(localStorage.getItem('tru_q')||'[]')}catch(e){Q=[]}
+function persist(){try{localStorage.setItem('tru_q',JSON.stringify(Q))}catch(e){} renderToday(lastToday)}
+function save(){
+  cur.ch=$('ch').value;
+  const rec=Object.assign({},cur,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)});
+  Q.push(rec); persist(); buzz([40,40,40]);
+  toast('⏳ กำลังบันทึก JOB '+rec.job+'...'); toScan(); flush();
+}
+async function flush(){
+  if(flushing||!Q.length) return; flushing=true;
+  while(Q.length){
+    const rec=Q[0];
+    try{
+      const r=await run('saveRecord',rec,pin); Q.shift(); lastToday=r.today; persist();
+      toast('✅ บันทึกแล้ว<br>JOB '+rec.job+' · ลำดับที่ '+r.seq+' ของวันนี้');
+    }catch(e){
+      const m=String(e.message||e);
+      if(/อินเทอร์เน็ต|เชื่อมต่อ|ตอบกลับ/.test(m)){ toast('⚠️ เน็ตหลุด — รอส่งอีก '+Q.length+' คัน<br><small>จะส่งให้อัตโนมัติ</small>',true); break; }
+      Q.shift(); persist(); toast('❌ บันทึก JOB '+rec.job+' ไม่สำเร็จ<br><small>'+m+'</small>',true); buzz([200,100,200]);
+    }
+  }
+  flushing=false; if(Q.length) setTimeout(flush,5000);
+}
+window.addEventListener('online',flush);
+
+/* ---------- วันนี้ ---------- */
+function renderToday(t){
+  lastToday=t; $('countPill').textContent='วันนี้ '+t.count+' คัน'+(Q.length?' · ⏳'+Q.length:'');
+  $('recent').innerHTML=t.recent.length?t.recent.map(r=>`<div class="it"><div><span class="seq">#${r.seq}</span><b>JOB ${r.job}</b> <span class="sub">· ${r.ch}</span></div><div class="sub">${r.color} · ${r.layer} · ${r.time}</div></div>`).join(''):'<div class="muted">ยังไม่มีรายการ</div>';
+}
+function loadToday(){run('getToday',pin).then(renderToday).catch(e=>{if(NEED_PIN){toast('❌ '+(e.message||e),true);show('sPin')}})}
+
+/* ---------- เริ่มต้น ---------- */
+function enterPin(){pin=$('pin').value;try{localStorage.setItem('tru_pin',pin)}catch(e){}start()}
+function start(){show('sScan');loadToday();startCam();flush()}
+buildOpts();
+if(NEED_PIN){try{pin=localStorage.getItem('tru_pin')||''}catch(e){} pin?start():show('sPin')} else start();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if($('sScan').classList.contains('on'))startCam()});
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0aa5b5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TRU Packing</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+  :root{--teal:#0aa5b5;--teal-d:#077c88;--bg:#f2f6f7;--card:#fff;--ink:#14272b;--mute:#6b7d81;--red:#e5484d;--ok:#18a058}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);font-family:'Prompt',sans-serif;color:var(--ink)}
+  .top{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--teal),var(--teal-d));color:#fff;padding:14px 18px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  .top h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.3px}
+  .pill{background:rgba(255,255,255,.2);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:500}
+  .wrap{padding:14px;max-width:520px;margin:0 auto}
+  .screen{display:none}.screen.on{display:block}
+  .scanbox{background:#000;border-radius:20px;overflow:hidden;position:relative;aspect-ratio:3/4;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  #reader{width:100%;height:100%}
+  #reader video{object-fit:cover!important;width:100%!important;height:100%!important}
+  .frame{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.9);border-radius:18px;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+  .hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 4px #000}
+  .camerr{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;font-size:15px;gap:6px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:16px;padding:16px;font:600 18px 'Prompt';cursor:pointer}
+  .btn.main{background:var(--teal);color:#fff;box-shadow:0 4px 14px rgba(10,165,181,.35)}
+  .btn.main:disabled{background:#b9cfd2;box-shadow:none}
+  .btn.ghost{background:#fff;color:var(--teal-d);border:2px solid #d5e6e8}
+  .bigcap{display:none;flex-direction:column;gap:6px;padding:34px 16px;font-size:24px;border-radius:24px}
+  .bigcap small{font-size:14px;font-weight:400;opacity:.9}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .card{background:var(--card);border-radius:18px;padding:16px;margin-top:14px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .label{font-size:15px;font-weight:600;margin:0 0 10px;color:var(--ink)}
+  .jobcard{background:linear-gradient(135deg,#e7f8fa,#fff);border:2px solid var(--teal);text-align:center}
+  .jobno{font-size:52px;font-weight:700;color:var(--teal-d);line-height:1.1}
+  .sub{color:var(--mute);font-size:13px;word-break:break-all}
+  .warn{background:#fff1f1;color:var(--red);border-radius:12px;padding:10px 12px;margin-top:10px;font-weight:500;display:none}
+  input.big{width:100%;font:600 34px 'Prompt';text-align:center;letter-spacing:10px;padding:12px;border:2px solid #d5e6e8;border-radius:14px;outline:none}
+  input.big:focus{border-color:var(--teal)}
   .grid{display:grid;gap:8px}.g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
   .opt{border:2px solid #e2ecee;background:#fff;border-radius:14px;padding:12px 6px;font:500 16px 'Prompt';color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
   .opt.sel{border-color:var(--teal);background:#e7f8fa;color:var(--teal-d);font-weight:600}
